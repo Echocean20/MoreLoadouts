@@ -33,7 +33,7 @@ namespace MoreLoadouts
                 WeaponMount mount = __result.mounts[i].WeaponMount;
                 if (mount == null)
                     continue;
-                Entry entry = Library.Find(sets[i].weaponOptions);
+                Entry entry = Library.Find(sets[i]);
                 bool Own(WeaponMount m) => entry == null || !entry.addedSet.Contains(m);
                 List<Matrix4x4> places = sets[i].hardpoints.Where(h => h.transform != null)
                     .Select(h => prefab.worldToLocalMatrix * h.transform.localToWorldMatrix).ToList();

@@ -17,6 +17,11 @@ This is not "any weapon anywhere". The weapons each aircraft's maker chose are t
 
 The pair of AAM-36 Scimitars is greyed out, because it would hit the missiles on the outer fuselage pylons.
 
+## Good to know
+
+- **No new weapons or loads.** The mod only shares what already exists. A pylon or bay can get a weapon, or a rack of them, that until now only other pylons or aircraft could take.
+- **Not balanced.** Most aircraft can carry a lot more than they were designed to, so expect to have more firepower than the game intends.
+
 ## Multiplayer
 
 Everyone needs it, in the same version. A server running it turns away players without it, and on a server without it the added weapons aren't offered.

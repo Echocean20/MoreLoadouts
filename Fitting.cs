@@ -17,6 +17,8 @@ namespace MoreLoadouts
         internal bool usedInside, usedOutside;
         /// <summary>Whether it hangs on a normal pylon or in a normal bay somewhere, next to missiles and bombs.</summary>
         internal bool usedAsStore;
+        /// <summary>Whether it is one of only one or two missiles that some small rail or bay takes. It may then go in others like that.</summary>
+        internal bool usedAlone;
         /// <summary>Whether any aircraft carries it away from its centreline, on a wing or a pair of fuselage pylons.</summary>
         internal bool usedOffCentre;
         /// <summary>
@@ -61,8 +63,8 @@ namespace MoreLoadouts
         private const float Centre = 0.1f;
         private const float ExtraRoom = 0.1f;
         private const float ExtraMass = 1.25f;
-        /// <summary>With fewer weapons than this there is too little to go by.</summary>
-        private const int EnoughToJudge = 3;
+        /// <summary>With fewer weapons than this there is too little to go by, except for missiles of the same kind.</summary>
+        internal const int EnoughToJudge = 3;
 
         /// <summary>
         /// Aircraft whose own mod decides what they carry. The F-4E takes off anything it didn't choose itself, so added
@@ -201,6 +203,7 @@ namespace MoreLoadouts
                     else
                         store.usedOutside = true;
                     bool among = slot.approved.Count(s => s.type == nameof(MountedMissile)) >= EnoughToJudge;
+                    store.usedAlone |= OnlyMissiles(slot);
                     if (among)
                         store.usedAsStore = true;
                     if (slot.set.hardpoints.Any(h => h.transform != null
@@ -228,15 +231,25 @@ namespace MoreLoadouts
             return slots;
         }
 
-        internal static bool CanJudge(Slot slot) => slot.usual.Count >= EnoughToJudge
+        internal static bool CanJudge(Slot slot) => (slot.usual.Count >= EnoughToJudge || OnlyMissiles(slot))
             && slot.set.hardpoints.Count > 0 && slot.set.hardpoints.All(h => h.transform != null);
+
+        /// <summary>
+        /// A rail or small bay for one or two missiles, such as many wingtips. That is enough to go by for more of the same: what
+        /// they are for, how big and heavy they are and how they are held. Bays that also take cargo are something else.
+        /// </summary>
+        private static bool OnlyMissiles(Slot slot) => slot.approved.Count > 0 && slot.approved.Count < EnoughToJudge
+            && slot.approved.All(s => !s.special && s.type == nameof(MountedMissile) && !s.bomb);
+
+        private static bool AgainstAircraft(Store store) =>
+            store.mount.info != null && store.mount.info.effectiveness.antiAir > store.mount.info.effectiveness.antiSurface;
 
         /// <summary>Everything that can be told without looking at shapes. Returns why a weapon doesn't belong, or null if it does.</summary>
         internal static string Reject(Store store, Slot slot, List<Store> guide, List<Slot> craftSlots)
         {
             if (store.special)
                 return "special";
-            if (!store.usedAsStore)
+            if (!store.usedAsStore && !(store.usedAlone && guide.Count < EnoughToJudge))
                 return "not a normal store";
             // Guns that only go under the middle of an aircraft are shaped to lie against its belly, not to hang from a pylon.
             if (store.type == nameof(Gun) && !store.usedInside && !store.usedOffCentre)
@@ -245,6 +258,11 @@ namespace MoreLoadouts
                 return "wrong kind of mount";
             if (AlsoTry.TryGetValue(slot.craftKey, out HashSet<string> wanted) && wanted.Contains(store.key))
                 return null;
+            // With so little to go by, only missiles that do the same, or a single one that is no bigger a load than what is there.
+            // The Q-4D takes either an IRM-S2 or an AGM-48 in one small bay.
+            if (guide.Count < EnoughToJudge && (store.type != nameof(MountedMissile) || store.bomb
+                || !guide.Any(s => AgainstAircraft(s) == AgainstAircraft(store)) && (store.mount.ammo != 1 || store.mass > guide.Min(s => s.mass))))
+                return "for something else";
             bool strict = slot.inside || slot.sideways, known = guide.Any(s => s.type == store.type);
             if (!known && strict)
                 return "type not used in this place";
@@ -280,10 +298,34 @@ namespace MoreLoadouts
         }
 
         /// <summary>
-        /// Leaves out what adds nothing: sizes the slot already has of a weapon, several mounts for the same number of them,
-        /// and all but the smallest, middle and largest number of each new weapon.
+        /// The weapons of a bay that come near something in another bay or on a pylon that can be loaded at the same time. Goes by the
+        /// outer sizes of the weapons, which are the same on every computer, also a server without a graphics card.
         /// </summary>
-        internal static List<Store> Tidy(Slot slot, IEnumerable<Store> fitting)
+        internal static HashSet<Store> Reaching(Slot slot, IEnumerable<Slot> craftSlots, Func<Slot, IEnumerable<Store>> takes)
+        {
+            Matrix4x4 root = slot.craft.unitPrefab.transform.worldToLocalMatrix;
+            List<Matrix4x4> Places(Slot s) => s.set.hardpoints.Where(h => h.transform != null).Select(h => root * h.transform.localToWorldMatrix).ToList();
+            bool Excludes(Slot a, Slot b) => a.set.precludingHardpointSets != null && a.set.precludingHardpointSets.Contains((byte)b.index);
+            List<Store> Solid(Slot s) => takes(s).Where(t => t.parts.Count > 0 && !t.mount.Cargo).ToList();
+            HashSet<Store> reaching = new HashSet<Store>();
+            List<Matrix4x4> here = Places(slot);
+            List<Store> own = Solid(slot);
+            foreach (Slot other in craftSlots.Where(o => o != slot && !Excludes(o, slot) && !Excludes(slot, o)))
+            {
+                List<Store> theirs = Solid(other);
+                foreach (Matrix4x4 across in Places(other).SelectMany(there => here.Select(place => there.inverse * place)))
+                    reaching.UnionWith(own.Where(a => !reaching.Contains(a) && theirs.Any(b => Boxes.Touch(across, a.low, a.high, b.low, b.high))));
+            }
+            return reaching;
+        }
+
+        /// <summary>
+        /// Leaves out what adds nothing: sizes the slot already has of a weapon, several mounts for the same number of them,
+        /// and all but the smallest, middle and largest number of each new weapon. In a bay there is no reason to take a
+        /// small load, unless a fuller one gets in the way of something next to it. So there only the largest stays, with the largest
+        /// that keeps to its own bay (or the smallest, if none does), and neither if the aircraft came with a fuller one that is as good. Nuclear weapons are different, since an airbase may not have enough warheads for a full load.
+        /// </summary>
+        internal static List<Store> Tidy(Slot slot, IEnumerable<Store> fitting, HashSet<Store> reaching)
         {
             HashSet<string> have = new HashSet<string>(slot.approved.Select(s => s.Group));
             List<Store> result = new List<Store>();
@@ -291,7 +333,26 @@ namespace MoreLoadouts
             {
                 List<Store> sizes = weapon.GroupBy(s => s.mount.ammo).OrderBy(g => g.Key)
                     .Select(g => g.OrderByDescending(s => s.uses).ThenBy(s => s.key, StringComparer.Ordinal).First()).ToList();
-                result.AddRange(sizes.Count <= 3 ? sizes : new List<Store> { sizes[0], sizes[sizes.Count / 2], sizes[sizes.Count - 1] });
+                if (slot.inside && sizes.All(s => s.type == nameof(MountedMissile) && !s.nuclear))
+                {
+                    // One that the game has switched off, such as for an event, isn't on the list.
+                    List<Store> own = slot.approved.Where(s => s.name == weapon.Key && !s.mount.NotAllowed(false)).ToList();
+                    List<Store> all = own.Concat(sizes).ToList(), within = all.Where(s => !reaching.Contains(s)).ToList(), keep = new List<Store>();
+                    int most = all.Max(s => s.mount.ammo);
+                    keep.AddRange(all.Where(s => s.mount.ammo == most));
+                    if (within.Count > 0)
+                        keep.AddRange(within.Where(s => s.mount.ammo == within.Max(w => w.mount.ammo)));
+                    else
+                    {
+                        keep.AddRange(all.Where(s => s.mount.ammo == all.Min(a => a.mount.ammo)));
+                        // The largest may be hidden later for filling the bay next to it.
+                        if (!own.Any(s => s.mount.ammo == most))
+                            keep.Add(sizes[Math.Max(0, sizes.Count - 2)]);
+                    }
+                    result.AddRange(sizes.Where(s => keep.Contains(s) && !own.Any(o => o.mount.ammo == s.mount.ammo)));
+                }
+                else
+                    result.AddRange(sizes.Count <= 3 ? sizes : new List<Store> { sizes[0], sizes[sizes.Count / 2], sizes[sizes.Count - 1] });
             }
             return result.OrderBy(s => s.key, StringComparer.Ordinal).ToList();
         }

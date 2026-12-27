@@ -78,7 +78,7 @@ namespace MoreLoadouts
         /// <summary>What was added to the list that is being filled in, if anything.</summary>
         internal static Entry Current { get; private set; }
 
-        private static void Prefix(HardpointSet hardpointSet) => Current = Library.Find(hardpointSet.weaponOptions);
+        private static void Prefix(HardpointSet hardpointSet) => Current = Library.Find(hardpointSet);
 
         private static void Finalizer() => Current = null;
     }
@@ -90,7 +90,7 @@ namespace MoreLoadouts
         {
             if (AiPatch.Choosing)
             {
-                if (Library.Find(hardpointSet.weaponOptions) is Entry entry)
+                if (Library.Find(hardpointSet) is Entry entry)
                     outAvailable.RemoveAll(m => m != null && entry.addedSet.Contains(m) && (!Plugin.AiUsesAdded.Value || Neighbours.Overflows(entry, m)));
             }
             else if (PopulatePatch.Current is Entry entry)
@@ -159,7 +159,7 @@ namespace MoreLoadouts
             selector = dropdown.GetComponentInParent<WeaponSelector>();
             if (selector == null || DropdownOf(selector) != dropdown || SetOf(selector) == null)
                 return false;
-            entry = Library.Find(SetOf(selector).weaponOptions);
+            entry = Library.Find(SetOf(selector));
             options = (IList)Options.GetValue(selector);
             return entry != null && options.Count == dropdown.options.Count;
         }

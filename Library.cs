@@ -141,9 +141,11 @@ namespace MoreLoadouts
             }
 
             KeepPairsEqual(fitting);
+            ILookup<string, Slot> crafts = Slots.ToLookup(s => s.craftKey);
+            IEnumerable<Store> Takes(Slot slot) => fitting.TryGetValue(slot, out List<Store> more) ? slot.approved.Concat(more) : slot.approved;
             foreach (KeyValuePair<Slot, List<Store>> pair in fitting)
             {
-                List<Store> chosen = Fitting.Tidy(pair.Key, pair.Value);
+                List<Store> chosen = Fitting.Tidy(pair.Key, pair.Value, !pair.Key.inside ? null : Fitting.Reaching(pair.Key, crafts[pair.Key.craftKey], Takes));
                 if (OnDecision != null)
                     foreach (Store store in pair.Value)
                         OnDecision(pair.Key, store, chosen.Contains(store) ? null : "near duplicate");
@@ -191,27 +193,43 @@ namespace MoreLoadouts
         }
 
         /// <summary>
-        /// Which entry a list belongs to. Aircraft in the world have copies of their prefab's list, and other mods may have
-        /// joined two together, so this goes by what the list starts with.
+        /// What was added to a hardpoint set, or null. Aircraft in the world have copies of their prefab's list, and other mods may
+        /// have joined two together, so this goes by which aircraft it is and what the list starts with.
         /// </summary>
-        internal static Entry Find(List<WeaponMount> list)
+        internal static Entry Find(HardpointSet set)
         {
+            List<WeaponMount> list = set?.weaponOptions;
             if (!Offered || list == null)
                 return null;
-            Entry best = null;
             foreach (Entry entry in Entries)
-            {
                 if (ReferenceEquals(entry.list, list))
                     return entry;
-                if (list.Count < entry.list.Count || best != null && best.list.Count >= entry.list.Count)
-                    continue;
-                int same = 0;
-                while (same < entry.list.Count && ReferenceEquals(entry.list[same], list[same]))
-                    same++;
-                if (same == entry.list.Count)
+            // Another aircraft can have the same list from the start that this mod made for one.
+            Transform place = set.hardpoints.Select(h => h.transform).FirstOrDefault(t => t != null);
+            Aircraft aircraft = place == null ? null : place.GetComponentInParent<Aircraft>(true);
+            string craft = aircraft == null || aircraft.definition == null ? null : aircraft.definition.jsonKey;
+            Entry best = null;
+            int length = 0;
+            foreach (Entry entry in Entries.Where(e => craft == null || e.craftKey == craft))
+                // Left and right, or front and rear, often have the same.
+                if ((entry.list.Count > length || entry.list.Count == length && entry.slotName == set.name) && StartsWith(list, entry.list))
+                {
                     best = entry;
-            }
-            return best;
+                    length = entry.list.Count;
+                }
+            // It may also be one of this aircraft's that nothing was added to.
+            return Slots.Any(s => s.craftKey == craft && s.set.weaponOptions.Count >= length && StartsWith(list, s.set.weaponOptions)
+                && !Entries.Any(e => ReferenceEquals(e.list, s.set.weaponOptions))) ? null : best;
+        }
+
+        private static bool StartsWith(List<WeaponMount> list, List<WeaponMount> start)
+        {
+            if (list.Count < start.Count)
+                return false;
+            for (int i = 0; i < start.Count; i++)
+                if (!ReferenceEquals(list[i], start[i]))
+                    return false;
+            return true;
         }
     }
 }

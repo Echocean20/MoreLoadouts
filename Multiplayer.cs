@@ -31,7 +31,7 @@ namespace MoreLoadouts
     /// </summary>
     public static class Multiplayer
     {
-        public const int Protocol = 8;
+        public const int Protocol = 9;
 
         // The player isn't loading anything yet at this point, so an answer only takes as long as the connection does.
         private const float AnswerTime = 6f;

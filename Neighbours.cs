@@ -55,7 +55,7 @@ namespace MoreLoadouts
             List<Hardpoint> parked = usual.SelectMany(s => s.hardpoints).Where(h => h.transform != null).ToList();
             Dictionary<WeaponSelector, WeaponSelector> mirrors = Mirrored(all, menu);
             HardpointSet set = SetOf(selector);
-            entry = Library.Find(set.weaponOptions);
+            entry = Library.Find(set);
             places.AddRange(Places(set));
             if (mirrors.TryGetValue(selector, out WeaponSelector side))
                 places.AddRange(Places(SetOf(side)));
@@ -70,7 +70,7 @@ namespace MoreLoadouts
                 WeaponMount mount = (from != null ? from : other).GetValue();
                 if (mount == null)
                     continue;
-                Entry found = Library.Find(its.weaponOptions);
+                Entry found = Library.Find(its);
                 others.Add((Title(from != null ? from : other), mount, (found == null || !found.addedSet.Contains(mount)) && !UsuallyApart(set, its), Places(its)));
             }
 
@@ -212,7 +212,7 @@ namespace MoreLoadouts
             {
                 if (i == index || !IsBay(other) || Excludes(other, index) || Excludes(sets[index], i))
                     return false;
-                List<WeaponMount> made = (Library.Find(other.weaponOptions)?.original ?? other.weaponOptions).Where(m => m != null).ToList();
+                List<WeaponMount> made = (Library.Find(other)?.original ?? other.weaponOptions).Where(m => m != null).ToList();
                 return made.Count > 0 && made.All(m => Spots(sets[index]).Any(p => Spots(other).Any(q => Clash(mount, p, m, q))));
             }).Any();
         }

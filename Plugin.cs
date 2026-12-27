@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace MoreLoadouts
 {
-    [BepInPlugin(Guid, "More Loadouts", "1.5.1")]
+    [BepInPlugin(Guid, "More Loadouts", "1.6.0")]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {

@@ -160,6 +160,9 @@ namespace MoreLoadouts
             }
             if (!inside && touch.gap > guide.Max(g => Of(g).gap) + ExtraGap)
                 return $"gap {touch.gap:F2}";
+            // A single example with a mount of its own says nothing about what would hold another weapon there.
+            if (!inside && touch.gap >= GapLimit && guide.Count < Fitting.EnoughToJudge)
+                return "hangs free";
             return null;
         }
 
