@@ -1,0 +1,17 @@
+{
+  "id": "MoreLoadouts",
+  "description": "Lets every pylon and weapon bay carry more of the weapons that really fit it. Each combination is checked automatically for size, weight, mounting and clipping, also with flaps, landing gear and doors moving, and new aircraft and weapon mods are checked when you add them. Added weapons are at the bottom of each list, with an x to hide the ones you don't like, and weapons that would go through one on a nearby pylon are greyed out. Weapon lists are widened so long names aren't cut off. In multiplayer everyone needs this mod.",
+  "added": "2026-12-26T09:48:27Z",
+  "artifact": {
+    "fileName": "MoreLoadouts.dll",
+    "version": "1.5.0",
+    "category": "release",
+    "type": "plugin",
+    "gameVersion": "0.35",
+    "downloadUrl": null,
+    "hash": null,
+    "extends": null,
+    "dependencies": [],
+    "incompatibilities": []
+  }
+}
