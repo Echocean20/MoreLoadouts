@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using HarmonyLib;
 using UnityEngine;
 
@@ -70,7 +71,14 @@ namespace MoreLoadouts
                 if (mount == null)
                     continue;
                 Entry found = Library.Find(its.weaponOptions);
-                others.Add((NameOf(from != null ? from : other).text, mount, (found == null || !found.addedSet.Contains(mount)) && !UsuallyApart(set, its), Places(its)));
+                others.Add((Title(from != null ? from : other), mount, (found == null || !found.addedSet.Contains(mount)) && !UsuallyApart(set, its), Places(its)));
+            }
+
+            // The game leaves the title empty for some pairs, such as the VT-7's fuselage pylons.
+            string Title(WeaponSelector section)
+            {
+                string shown = NameOf(section).text;
+                return string.IsNullOrWhiteSpace(shown) || shown == "-" ? Regex.Replace(SetOf(section).name, "^(Left|Right) ", "") : shown;
             }
 
             // Split Pylons can allow pylons together that the maker didn't, so nobody has tried what fits there.
@@ -163,6 +171,59 @@ namespace MoreLoadouts
                             return "the other side";
             return null;
         }
+
+        private static readonly Dictionary<(Entry, WeaponMount, int), bool> Impossible = new Dictionary<(Entry, WeaponMount, int), bool>();
+
+        /// <summary>
+        /// Whether a weapon goes through itself on the pylons that one list decides for, so it could never be chosen there. When
+        /// left and right can be armed separately each has its own list, and a weapon that only hits the other side stays.
+        /// </summary>
+        internal static bool NeverFits(Entry entry, HardpointSet set, WeaponMount mount)
+        {
+            if (!Plugin.BlockTouching.Value || !Library.Offered || !MeshReader.Possible || GameManager.gameState == GameState.Editor
+                || set.hardpoints.Count < 2)
+                return false;
+            if (Impossible.TryGetValue((entry, mount, set.hardpoints.Count), out bool never))
+                return never;
+            // The aircraft on show may have its wings folded, so go by its prefab where that has the same pylons in one set.
+            HardpointSet usual = PrefabOf(entry)?.hardpointSets.FirstOrDefault(s => s.weaponOptions == entry.list);
+            List<Matrix4x4> spots = Spots(usual != null && usual.hardpoints.Count == set.hardpoints.Count ? usual : set);
+            for (int i = 0; i < spots.Count && !never; i++)
+                for (int j = i + 1; j < spots.Count && !never; j++)
+                    never = Clash(mount, spots[i], mount, spots[j]);
+            return Impossible[(entry, mount, set.hardpoints.Count)] = never;
+        }
+
+        private static readonly Dictionary<(Entry, WeaponMount), bool> Overflowing = new Dictionary<(Entry, WeaponMount), bool>();
+
+        /// <summary>
+        /// Whether a weapon in one bay goes through everything that was made for another one. Then it doesn't really fit its own,
+        /// and it would cost the player the whole other bay. On wings, big weapons of the aircraft's own do that too.
+        /// </summary>
+        internal static bool Overflows(Entry entry, WeaponMount mount)
+        {
+            if (!Plugin.BlockTouching.Value || !Library.Offered || !MeshReader.Possible || GameManager.gameState == GameState.Editor)
+                return false;
+            if (Overflowing.TryGetValue((entry, mount), out bool known))
+                return known;
+            HardpointSet[] sets = PrefabOf(entry)?.hardpointSets;
+            int index = sets == null ? -1 : Array.FindIndex(sets, s => s.weaponOptions == entry.list);
+            return Overflowing[(entry, mount)] = index >= 0 && IsBay(sets[index]) && sets.Where((other, i) =>
+            {
+                if (i == index || !IsBay(other) || Excludes(other, index) || Excludes(sets[index], i))
+                    return false;
+                List<WeaponMount> made = (Library.Find(other.weaponOptions)?.original ?? other.weaponOptions).Where(m => m != null).ToList();
+                return made.Count > 0 && made.All(m => Spots(sets[index]).Any(p => Spots(other).Any(q => Clash(mount, p, m, q))));
+            }).Any();
+        }
+
+        private static bool IsBay(HardpointSet set) => set.hardpoints.Any(h => h.bayDoors != null && h.bayDoors.Any(d => d != null));
+
+        private static List<Matrix4x4> Spots(HardpointSet set) =>
+            set.hardpoints.Where(h => h.transform != null).Select(h => h.transform.localToWorldMatrix).ToList();
+
+        private static WeaponManager PrefabOf(Entry entry) =>
+            Encyclopedia.i.aircraft.FirstOrDefault(a => a.jsonKey == entry.craftKey)?.unitPrefab.GetComponentInChildren<WeaponManager>(true);
 
         internal static bool Clash(WeaponMount a, Matrix4x4 placeA, WeaponMount b, Matrix4x4 placeB)
         {

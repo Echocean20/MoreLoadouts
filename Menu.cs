@@ -88,13 +88,14 @@ namespace MoreLoadouts
     {
         private static void Postfix(HardpointSet hardpointSet, List<WeaponMount> outAvailable)
         {
-            if (AiPatch.Choosing && !Plugin.AiUsesAdded.Value)
+            if (AiPatch.Choosing)
             {
                 if (Library.Find(hardpointSet.weaponOptions) is Entry entry)
-                    outAvailable.RemoveAll(m => m != null && entry.addedSet.Contains(m));
+                    outAvailable.RemoveAll(m => m != null && entry.addedSet.Contains(m) && (!Plugin.AiUsesAdded.Value || Neighbours.Overflows(entry, m)));
             }
-            else if (PopulatePatch.Current is Entry entry && !Plugin.ShowHidden.Value)
-                outAvailable.RemoveAll(m => m != null && entry.addedSet.Contains(m) && Hidden.Has(entry, m));
+            else if (PopulatePatch.Current is Entry entry)
+                outAvailable.RemoveAll(m => m != null && entry.addedSet.Contains(m)
+                    && (!Plugin.ShowHidden.Value && Hidden.Has(entry, m) || Neighbours.NeverFits(entry, hardpointSet, m) || Neighbours.Overflows(entry, m)));
         }
     }
 

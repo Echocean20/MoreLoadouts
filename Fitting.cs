@@ -110,7 +110,8 @@ namespace MoreLoadouts
                     store.low = Vector3.Min(store.low, point);
                     store.high = Vector3.Max(store.high, point);
                 }
-            store.special = store.parts.Count == 0 || mount.radar || mount.Cargo || mount.Troops
+            // The game can't mount a weapon that has no data. One aircraft mod has such a missile in a rack of three.
+            store.special = store.parts.Count == 0 || weapons.Any(w => w.info == null) || mount.radar || mount.Cargo || mount.Troops
                 || mount.tailHook || mount.slingloadHook || mount.countermeasure && weapons.Length > 0 || mount.GunAmmo
                 || prefab.GetComponentInChildren<UnitPart>(true) != null
                 || weapons.Any(w => w is MountedUnit || w is MountedJATO || w is MountedTroops || w is UnitCargo)

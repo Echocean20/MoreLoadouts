@@ -2,12 +2,20 @@
 
 A Nuclear Option mod that lets every pylon and weapon bay carry more of the weapons that really fit it.
 
+![A VT-7 Vagrant with AAM-29 Scythes on its fuselage and wings](images/added-weapons.jpg)
+
+Added weapons have an **x** beside them. This VT-7 Vagrant carries AAM-29 Scythes on its fuselage and wings.
+
 This is not "any weapon anywhere". The weapons each aircraft's maker chose are the guide, and every other combination is checked for size, weight, kind of mount and clipping, also with flaps, landing gear and bay doors moving. Weapons keep their own size.
 
 - Added weapons are at the bottom of each list, each with an **x** to hide the ones you don't want.
 - Weapons that would go through one you already put on a nearby pylon are greyed out.
 - Aircraft and weapons from other mods are checked too, in the background, the first time you start the game with them. The results are kept.
 - Weapon lists are widened so that long names aren't cut off.
+
+![A greyed out weapon that would hit one on a nearby pylon](images/greyed-out.jpg)
+
+The pair of AAM-36 Scimitars is greyed out, because it would hit the missiles on the outer fuselage pylons.
 
 ## Multiplayer
 
